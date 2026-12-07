@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
+    <title>Jadwal Pertandingan - Pencak Silat UNS</title>
+    <!-- Tailwind CSS & Font Awesome CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;800;900&display=swap');
+        
+        body { 
+            font-family: 'Montserrat', sans-serif; 
+            background-color: #f8fafc; 
+            color: #0f172a; 
+            margin: 0; 
+        }
+
+        /* Memastikan warna background tercetak di PDF */
+        * {
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+        }
+
+        .custom-scroll { overflow: auto; }
+        .custom-scroll::-webkit-scrollbar { height: 8px; width: 8px; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        
+        .gugur-block { background-color: #e2e8f0 !important; color: #94a3b8 !important; }
+        .gugur-text { text-decoration: line-through; opacity: 0.7; }
+
+        /* PENGATURAN CETAK PDF RAPI (NATIVE BROWSER PRINT) */
+        @media print {
+            .no-print { display: none !important; }
+            
+            body { background-color: white !important; }
+            .min-h-screen, .h-screen { min-height: auto !important; height: auto !important; }
+            .flex-1 { flex: none !important; }
+            .overflow-hidden, .custom-scroll { overflow: visible !important; }
+            .shadow-lg, .shadow-sm { box-shadow: none !important; }
+            
+            @page { margin: 1cm; size: A4 portrait; }
+
+            table { width: 100% !important; border-collapse: collapse !important; page-break-inside: auto; }
+            tr { page-break-inside: avoid !important; page-break-after: auto; }
+            thead { display: table-header-group !important; }
+            
+            th, td { border: 1px solid #94a3b8 !important; }
+            th.bg-blue-700 { background-color: #1d4ed8 !important; color: white !important; }
+            th.bg-red-700 { background-color: #b91c1c !important; color: white !important; }
+            th.bg-slate-800 { background-color: #1e293b !important; color: white !important; }
+            .bg-blue-600 { background-color: #2563eb !important; color: white !important; }
+            .bg-red-600 { background-color: #dc2626 !important; color: white !important; }
+            .border-blue-600 { border-color: #2563eb !important; }
+            .border-red-600 { border-color: #dc2626 !important; }
+        }
+    </style>
+</head>
+<body class="flex flex-col min-h-screen">
+
+    <!-- HEADER / KOP JADWAL (Tampil di Web & Cetak) -->
+    <header class="bg-white shadow-sm border-b border-slate-200 p-4 md:py-6 px-4 md:px-10 flex justify-between items-center z-10 sticky top-0" id="main-header">
+        <!-- Logo Kiri -->
+        <img src="https://iili.io/CZgpAb4.jpg" alt="Logo Kiri" class="h-12 w-12 md:h-20 md:w-20 object-contain shadow-md rounded-full border-2 border-slate-100">
+        
+        <div class="text-center flex-1 px-4">
+            <h1 class="text-sm md:text-2xl font-black uppercase text-amber-600 tracking-wider">Jadwal Pertandingan</h1>
+            <h2 class="text-xs md:text-xl font-extrabold text-slate-800 mt-1 uppercase tracking-widest">Fajar Nur Rohim Scoring</h2>
+            <p id="header-gel-info" class="text-[10px] md:text-sm font-semibold text-slate-500 mt-1 uppercase"></p>
+        </div>
+
+        <!-- Logo Kanan -->
+        <img src="https://iili.io/na8pJd7.png" alt="Logo Kanan" class="h-12 w-12 md:h-20 md:w-20 object-contain shadow-md rounded-full border-2 border-slate-100">
+    </header>
+
+    <!-- KONTROL / MENU (Hanya tampil di Web) -->
+    <div class="p-4 flex flex-col md:flex-row justify-between items-center gap-3 bg-slate-50 border-b border-slate-200 no-print">
+        
+        <!-- Paginasi + Status Koneksi -->
+        <div class="flex flex-wrap items-center justify-center gap-2 font-bold text-xs">
+            <button onclick="prevPage()" class="px-4 py-2 bg-slate-200 rounded hover:bg-slate-300 transition-colors cursor-pointer"><i class="fas fa-chevron-left"></i></button>
+            <span id="page-info" class="px-4 py-2 bg-white border border-slate-200 rounded shadow-sm">Hal 1 / 1</span>
+            <button onclick="nextPage()" class="px-4 py-2 bg-slate-200 rounded hover:bg-slate-300 transition-colors cursor-pointer"><i class="fas fa-chevron-right"></i></button>
+            <span class="inline-flex items-center gap-1.5 px-3 py-2 bg-white border border-slate-200 rounded shadow-sm text-[10px] uppercase tracking-wider">
+                <span id="conn-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+                <span id="conn-text" class="text-slate-500 font-black">SYNC</span>
+            </span>
+        </div>
+
+        <!-- Pencarian Cepat -->
+        <div class="relative w-full md:w-72">
+            <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+            <input type="text" id="search-input" oninput="onSearchInput()" placeholder="Cari partai, nama, kontingen, kelas..." class="w-full bg-white border border-slate-200 rounded-xl pl-8 pr-3 py-2 text-xs font-semibold text-slate-700 outline-none focus:border-amber-500 shadow-sm">
+        </div>
+
+        <!-- Tombol Cetak PDF -->
+        <button onclick="cetakPDF()" class="w-full md:w-auto bg-amber-600 text-white font-black text-xs px-6 py-3 rounded-xl shadow-md hover:bg-amber-700 active:scale-95 transition-all flex items-center justify-center gap-2 border-b-4 border-amber-800 cursor-pointer">
+            <i class="fas fa-print text-lg"></i> CETAK PDF
+        </button>
+    </div>
+
+    <!-- WRAPPER TABEL (Tampil di Web & Cetak) -->
+    <div class="flex-1 p-4 md:px-10 overflow-hidden flex flex-col">
+        <div class="bg-white rounded-xl shadow-lg border border-slate-200 overflow-hidden flex-1 flex flex-col">
+            <div class="overflow-x-auto custom-scroll flex-1">
+                <table class="w-full text-left border-collapse min-w-[800px]">
+                    <thead class="bg-slate-800 text-white uppercase text-[10px] tracking-wider">
+                        <tr>
+                            <th class="p-3 text-center border-r border-slate-700 w-12">No</th>
+                            <th class="p-3 text-center border-r border-slate-700 w-24">Fase</th>
+                            <th class="p-3 text-center border-r border-slate-700 w-20">Partai</th>
+                            <th class="p-3 text-center border-r border-slate-700 bg-blue-700 w-64">Sudut Biru</th>
+                            <th class="p-3 text-center border-r border-slate-700">Kelas Tanding</th>
+                            <th class="p-3 text-center border-r border-slate-700 bg-red-700 w-64">Sudut Merah</th>
+                            <th class="p-3 text-center w-36">Score</th>
+                        </tr>
+                    </thead>
+                    <tbody id="table-body" class="text-xs font-semibold text-slate-700">
+                        <!-- Data kerangka dirender melalui JS -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+
+        const firebaseConfig = {
+  apiKey: "AIzaSyCDW6eSzrt2x0hXdFhrvvpCcmJOFMMSDEQ",
+  authDomain: "fajar-score.firebaseapp.com",
+  databaseURL: "https://fajar-score-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "fajar-score",
+  storageBucket: "fajar-score.firebasestorage.app",
+  messagingSenderId: "330414314902",
+  appId: "1:330414314902:web:f93ce504a7f43b828739b7"
+};
+
+        // Dukungan Multi-Gelanggang via URL (?gel=A / ?gel=B)
+        const urlParams = new URLSearchParams(window.location.search);
+        const matCode = (urlParams.get('gel') || '').trim().toUpperCase();
+        const DB_ROOT_PATH = matCode ? `pencak_scoring_state_${matCode}` : 'pencak_scoring_state';
+
+        const gelInfoEl = document.getElementById('header-gel-info');
+        if (gelInfoEl && matCode) {
+            gelInfoEl.innerText = `Gelanggang ${matCode}`;
+        }
+
+        const app = initializeApp(firebaseConfig);
+        const database = getDatabase(app);
+        const dbRef = ref(database, DB_ROOT_PATH);
+        const connectedRef = ref(database, '.info/connected');
+
+        let allMatches = [];
+        let filteredMatches = [];
+        let latestRootData = null;
+        let parentLinks = {};
+        let currentPage = 1;
+        const itemsPerPage = 20;
+        let isPrinting = false;
+
+        function toArr(val) {
+            if (!val) return [];
+            if (Array.isArray(val)) return val;
+            if (typeof val === 'object') {
+                return Object.keys(val)
+                    .sort((a, b) => Number(a) - Number(b))
+                    .map(k => val[k])
+                    .filter(x => x !== undefined && x !== null);
+            }
+            return [];
+        }
+
+        function getMatchAt(matchesRaw, idx) {
+            if (!matchesRaw || idx < 0) return null;
+            if (Array.isArray(matchesRaw)) return matchesRaw[idx] || null;
+            if (typeof matchesRaw === 'object') return matchesRaw[idx] || matchesRaw[String(idx)] || null;
+            return null;
+        }
+
+        // Monitor status koneksi server
+        onValue(connectedRef, (snap) => {
+            const online = Boolean(snap.val());
+            const dot = document.getElementById('conn-dot');
+            const txt = document.getElementById('conn-text');
+            if (dot) {
+                dot.className = online
+                    ? 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse'
+                    : 'w-2 h-2 rounded-full bg-rose-500';
+            }
+            if (txt) {
+                txt.innerText = online ? 'ONLINE' : 'OFFLINE';
+                txt.className = online ? 'text-emerald-600 font-black' : 'text-rose-600 font-black';
+            }
+        });
+
+        // Mendengarkan perubahan data dari Firebase Realtime
+        onValue(dbRef, (snapshot) => {
+            const data = snapshot.val();
+            latestRootData = data;
+            if (data && data.matches) {
+                const matchList = toArr(data.matches);
+                allMatches = matchList
+                    .filter(m => m && (m.m || m.b))
+                    .sort((a, b) => (parseInt(a.p, 10) || 0) - (parseInt(b.p, 10) || 0));
+                buildTreeLinks();
+                applyFilterAndRender();
+            } else {
+                allMatches = [];
+                applyFilterAndRender();
+            }
+        });
+
+        // -------------------------------------------------------------
+        // HITUNG SCORE REALTIME (SINKRON DENGAN JURI, OPERATOR & DEWAN)
+        // -------------------------------------------------------------
+        function calculateLiveCornerScore(state, side) {
+            const sc = state?.[side];
+            if (!sc) return 0;
+            if (sc.dis || sc.ud || sc.wmp) return 0;
+
+            const j1T = toArr(sc.juri?.j1).reduce((a, b) => a + (Number(b) || 0), 0);
+            const j2T = toArr(sc.juri?.j2).reduce((a, b) => a + (Number(b) || 0), 0);
+            const j3T = toArr(sc.juri?.j3).reduce((a, b) => a + (Number(b) || 0), 0);
+
+            const sorted = [j1T, j2T, j3T].sort((a, b) => a - b);
+            const tot = sorted[1] || 0;
+
+            const pMap = { binaan1: 0, binaan2: 0, teguran1: 1, teguran2: 2, peringatan1: 5, peringatan2: 10 };
+            let tp = 0;
+            toArr(sc.penHistory).forEach(i => { tp += (pMap[i?.type] || 0); });
+
+            return tot + (Number(sc.jat) || 0) - tp;
+        }
+
+        function isMatchLive(match) {
+            if (!latestRootData || !match || match.status === 'selesai') return false;
+            const bIdx = Number(latestRootData.bertandingIdx);
+            if (isNaN(bIdx) || bIdx < 0) return false;
+            const activeMatch = getMatchAt(latestRootData.matches, bIdx);
+            if (activeMatch && activeMatch.p !== undefined) {
+                return String(activeMatch.p) === String(match.p);
+            }
+            return String(bIdx + 1) === String(match.p);
+        }
+
+        function isMatchSiap(match) {
+            if (!latestRootData || !match || match.status === 'selesai') return false;
+            const pIdx = Number(latestRootData.persiapanIdx);
+            if (isNaN(pIdx) || pIdx < 0) return false;
+            const prepMatch = getMatchAt(latestRootData.matches, pIdx);
+            if (prepMatch && prepMatch.p !== undefined) {
+                return String(prepMatch.p) === String(match.p);
+            }
+            return String(pIdx + 1) === String(match.p);
+        }
+
+        function getMatchScores(match) {
+            const live = isMatchLive(match);
+
+            // 1. Jika partai sedang bertanding (LIVE), hitung skor realtime dari sudut biru & merah
+            if (live) {
+                const scB = latestRootData.biru || {};
+                const scM = latestRootData.merah || {};
+                const numB = calculateLiveCornerScore(latestRootData, 'biru');
+                const numM = calculateLiveCornerScore(latestRootData, 'merah');
+
+                const dispB = (scB.dis || match.disB) ? 'DISK' : scB.ud ? 'UD' : scB.wmp ? 'WMP' : String(numB);
+                const dispM = (scM.dis || match.disM) ? 'DISK' : scM.ud ? 'UD' : scM.wmp ? 'WMP' : String(numM);
+                return { blue: dispB, red: dispM, live: true, done: false };
+            }
+
+            // 2. Jika partai sudah SELESAI, ambil totalB & totalM resmi
+            if (match.status === 'selesai') {
+                const dispB = match.disB ? 'DISK' : String(match.totalB ?? match.sb ?? match.scoreB ?? 0);
+                const dispM = match.disM ? 'DISK' : String(match.totalM ?? match.sm ?? match.scoreM ?? 0);
+                return { blue: dispB, red: dispM, live: false, done: true };
+            }
+
+            // 3. Jika partai belum dimulai (Menunggu / Siap)
+            return { blue: '-', red: '-', live: false, done: false };
+        }
+
+        // -------------------------------------------------------------
+        // LOGIKA PENENTUAN FASE
+        // -------------------------------------------------------------
+        function buildTreeLinks() {
+            parentLinks = {};
+            const sanitize = str => (str || "").toUpperCase().trim();
+
+            allMatches.forEach(m => {
+                const matchB = (m.b || "").match(/PEMENANG PARTAI (\d+)/i);
+                const matchM = (m.m || "").match(/PEMENANG PARTAI (\d+)/i);
+
+                if (matchB) parentLinks[parseInt(matchB[1], 10)] = m.p;
+                if (matchM) parentLinks[parseInt(matchM[1], 10)] = m.p;
+            });
+
+            [...allMatches].sort((a, b) => (parseInt(a.p, 10) || 0) - (parseInt(b.p, 10) || 0)).forEach(m => {
+                if (!parentLinks[m.p]) {
+                    const names = [];
+                    const bName = sanitize(m.b);
+                    const mName = sanitize(m.m);
+
+                    if (bName && bName !== 'BYE' && !bName.includes('PEMENANG')) names.push(bName);
+                    if (mName && mName !== 'BYE' && !mName.includes('PEMENANG')) names.push(mName);
+
+                    for (const pName of names) {
+                        const nextMatch = allMatches.find(later =>
+                            (parseInt(later.p, 10) || 0) > (parseInt(m.p, 10) || 0) &&
+                            later.kelas === m.kelas && later.cat === m.cat && later.gender === m.gender &&
+                            (sanitize(later.b) === pName || sanitize(later.m) === pName)
+                        );
+                        if (nextMatch) {
+                            parentLinks[m.p] = nextMatch.p;
+                            break;
+                        }
+                    }
+                }
+            });
+        }
+
+        function getPhase(match) {
+            // Prioritaskan nama fase resmi yang tersimpan pada data partai
+            const rawFase = String(match?.fase || '').trim().toUpperCase();
+            if (rawFase) {
+                return { name: rawFase, class: "text-black" };
+            }
+
+            let depth = 0;
+            let currentId = match.p;
+            while (parentLinks[currentId]) {
+                depth++;
+                currentId = parentLinks[currentId];
+            }
+
+            if (depth === 0) return { name: "FINAL", class: "text-black" };
+            if (depth === 1) return { name: "SEMI FINAL", class: "text-black" };
+            if (depth === 2) return { name: "PEREMPAT FINAL", class: "text-black" };
+            return { name: "PENYISIHAN", class: "text-black" };
+        }
+
+        // -------------------------------------------------------------
+        // FILTER, PAGINASI & RENDER TABEL DOM
+        // -------------------------------------------------------------
+        window.onSearchInput = function() {
+            currentPage = 1;
+            forceRebuild();
+            applyFilterAndRender();
+        };
+
+        window.prevPage = function() {
+            if (currentPage > 1) {
+                currentPage--;
+                forceRebuild();
+                renderTable();
+            }
+        };
+
+        window.nextPage = function() {
+            const totalPages = Math.max(1, Math.ceil(filteredMatches.length / itemsPerPage));
+            if (currentPage < totalPages) {
+                currentPage++;
+                forceRebuild();
+                renderTable();
+            }
+        };
+
+        function forceRebuild() {
+            document.getElementById('table-body').innerHTML = '';
+        }
+
+        function applyFilterAndRender() {
+            const keyword = (document.getElementById('search-input')?.value || '').trim().toLowerCase();
+            if (!keyword) {
+                filteredMatches = allMatches;
+            } else {
+                filteredMatches = allMatches.filter(m => {
+                    const pool = `${m.p} ${m.fase} ${m.b} ${m.kb} ${m.m} ${m.km} ${m.kelas} ${m.cat} ${m.gender}`.toLowerCase();
+                    return pool.includes(keyword);
+                });
+            }
+            renderTable();
+        }
+
+        function renderTable() {
+            const tbody = document.getElementById('table-body');
+            const pageInfo = document.getElementById('page-info');
+
+            if (filteredMatches.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="7" class="text-center p-10 text-slate-400 font-bold uppercase">${allMatches.length === 0 ? 'Data Pertandingan Belum Tersedia' : 'Partai Tidak Ditemukan'}</td></tr>`;
+                pageInfo.innerText = "Hal 1 / 1";
+                return;
+            }
+
+            const totalPages = Math.max(1, Math.ceil(filteredMatches.length / itemsPerPage));
+            if (currentPage > totalPages) currentPage = totalPages;
+            pageInfo.innerText = `Hal ${currentPage} / ${totalPages}`;
+
+            let paginatedMatches = [];
+            let startIdx = 0;
+
+            if (isPrinting) {
+                paginatedMatches = filteredMatches;
+            } else {
+                startIdx = (currentPage - 1) * itemsPerPage;
+                const endIdx = startIdx + itemsPerPage;
+                paginatedMatches = filteredMatches.slice(startIdx, endIdx);
+            }
+
+            if (tbody.children.length !== paginatedMatches.length || tbody.children[0]?.children.length === 1) {
+                tbody.innerHTML = '';
+                paginatedMatches.forEach(() => {
+                    const tr = document.createElement('tr');
+                    tr.className = "border-b border-slate-200 hover:bg-slate-50 transition-colors duration-200";
+                    tr.innerHTML = `
+                        <td class="col-no p-3 border-r border-slate-200 text-center font-bold text-slate-500"></td>
+                        <td class="col-phase p-3 border-r border-slate-200 text-center text-[10px] font-black uppercase leading-tight"></td>
+                        <td class="col-partai p-3 border-r border-slate-200 text-center font-black text-lg text-slate-700"></td>
+                        
+                        <td class="col-blue-box p-3 border-r border-slate-200 text-center transition-colors">
+                            <div class="col-blue-name font-black text-sm uppercase"></div>
+                            <div class="col-blue-kontingen text-[9px] mt-1 font-semibold opacity-90"></div>
+                        </td>
+                        
+                        <td class="p-3 border-r border-slate-200 text-center">
+                            <span class="col-kelas bg-slate-100 px-3 py-1 rounded border border-slate-200 font-bold uppercase text-[10px] text-slate-600 whitespace-nowrap"></span>
+                        </td>
+                        
+                        <td class="col-red-box p-3 border-r border-slate-200 text-center transition-colors">
+                            <div class="col-red-name font-black text-sm uppercase"></div>
+                            <div class="col-red-kontingen text-[9px] mt-1 font-semibold opacity-90"></div>
+                        </td>
+                        
+                        <td class="p-3 text-center">
+                            <div class="flex flex-col items-center justify-center gap-1">
+                                <div class="flex items-center justify-center gap-1.5">
+                                    <div class="col-blue-score min-w-[2.2rem] h-7 px-1.5 bg-white border-2 border-blue-600 rounded shadow-sm flex items-center justify-center font-black text-xs text-blue-700"></div>
+                                    <span class="text-slate-400 font-bold text-[10px]">-</span>
+                                    <div class="col-red-score min-w-[2.2rem] h-7 px-1.5 bg-white border-2 border-red-600 rounded shadow-sm flex items-center justify-center font-black text-xs text-red-700"></div>
+                                </div>
+                                <span class="col-score-status hidden text-[8px] font-black uppercase px-2 py-0.5 rounded-full"></span>
+                            </div>
+                        </td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            }
+
+            paginatedMatches.forEach((match, index) => {
+                const tr = tbody.children[index];
+                const globalIndex = isPrinting ? (index + 1) : (startIdx + index + 1);
+
+                const phaseData = getPhase(match);
+                const scores = getMatchScores(match);
+                const isSiap = !scores.live && !scores.done && isMatchSiap(match);
+
+                const isSelesai = match.status === 'selesai';
+                const bGugur = isSelesai && (match.winnerSide === 'merah' || match.winnerSide === 'none' || match.disB);
+                const rGugur = isSelesai && (match.winnerSide === 'biru' || match.winnerSide === 'none' || match.disM);
+
+                const blueBoxClass = bGugur ? 'gugur-block' : 'bg-blue-600 text-white';
+                const blueTextClass = bGugur ? 'gugur-text' : '';
+
+                const redBoxClass = rGugur ? 'gugur-block' : 'bg-red-600 text-white';
+                const redTextClass = rGugur ? 'gugur-text' : '';
+
+                tr.className = scores.live
+                    ? "border-b-2 border-emerald-400 bg-emerald-50/40 transition-colors duration-200"
+                    : "border-b border-slate-200 hover:bg-slate-50 transition-colors duration-200";
+
+                tr.querySelector('.col-no').innerText = globalIndex;
+
+                tr.querySelector('.col-phase').className = `col-phase p-3 border-r border-slate-200 text-center text-[10px] font-black uppercase leading-tight ${phaseData.class}`;
+                tr.querySelector('.col-phase').innerHTML = phaseData.name.replace(' ', '<br>');
+
+                tr.querySelector('.col-partai').innerText = match.p || '-';
+                tr.querySelector('.col-kelas').innerText = `${match.kelas || ''} ${match.cat || ''} ${match.gender || ''}`.trim() || '-';
+
+                tr.querySelector('.col-blue-box').className = `col-blue-box p-3 border-r border-slate-200 text-center transition-colors ${blueBoxClass}`;
+                tr.querySelector('.col-blue-name').className = `col-blue-name font-black text-sm uppercase ${blueTextClass}`;
+                tr.querySelector('.col-blue-name').innerText = match.b || 'BYE';
+                tr.querySelector('.col-blue-kontingen').className = `col-blue-kontingen text-[9px] mt-1 font-semibold opacity-90 ${blueTextClass}`;
+                tr.querySelector('.col-blue-kontingen').innerText = match.kb || '-';
+
+                tr.querySelector('.col-red-box').className = `col-red-box p-3 border-r border-slate-200 text-center transition-colors ${redBoxClass}`;
+                tr.querySelector('.col-red-name').className = `col-red-name font-black text-sm uppercase ${redTextClass}`;
+                tr.querySelector('.col-red-name').innerText = match.m || 'BYE';
+                tr.querySelector('.col-red-kontingen').className = `col-red-kontingen text-[9px] mt-1 font-semibold opacity-90 ${redTextClass}`;
+                tr.querySelector('.col-red-kontingen').innerText = match.km || '-';
+
+                const blueScoreEl = tr.querySelector('.col-blue-score');
+                const redScoreEl = tr.querySelector('.col-red-score');
+                const statusBadgeEl = tr.querySelector('.col-score-status');
+
+                blueScoreEl.innerText = scores.blue;
+                redScoreEl.innerText = scores.red;
+
+                if (scores.live) {
+                    blueScoreEl.className = "col-blue-score min-w-[2.2rem] h-7 px-1.5 bg-blue-600 border-2 border-blue-700 rounded shadow-sm flex items-center justify-center font-black text-xs text-white";
+                    redScoreEl.className = "col-red-score min-w-[2.2rem] h-7 px-1.5 bg-red-600 border-2 border-red-700 rounded shadow-sm flex items-center justify-center font-black text-xs text-white";
+                    statusBadgeEl.className = "col-score-status inline-block text-[8px] font-black uppercase px-2 py-0.5 rounded-full bg-emerald-500 text-white animate-pulse no-print";
+                    statusBadgeEl.innerText = "LIVE";
+                } else if (scores.done) {
+                    blueScoreEl.className = `col-blue-score min-w-[2.2rem] h-7 px-1.5 bg-white border-2 ${bGugur ? 'border-slate-300 text-slate-400' : 'border-blue-600 text-blue-700'} rounded shadow-sm flex items-center justify-center font-black text-xs`;
+                    redScoreEl.className = `col-red-score min-w-[2.2rem] h-7 px-1.5 bg-white border-2 ${rGugur ? 'border-slate-300 text-slate-400' : 'border-red-600 text-red-700'} rounded shadow-sm flex items-center justify-center font-black text-xs`;
+                    statusBadgeEl.className = "col-score-status inline-block text-[8px] font-black uppercase px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700";
+                    statusBadgeEl.innerText = "SELESAI";
+                } else if (isSiap) {
+                    blueScoreEl.className = "col-blue-score min-w-[2.2rem] h-7 px-1.5 bg-white border-2 border-blue-600 rounded shadow-sm flex items-center justify-center font-black text-xs text-blue-700";
+                    redScoreEl.className = "col-red-score min-w-[2.2rem] h-7 px-1.5 bg-white border-2 border-red-600 rounded shadow-sm flex items-center justify-center font-black text-xs text-red-700";
+                    statusBadgeEl.className = "col-score-status inline-block text-[8px] font-black uppercase px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 no-print";
+                    statusBadgeEl.innerText = "SIAP";
+                } else {
+                    blueScoreEl.className = "col-blue-score min-w-[2.2rem] h-7 px-1.5 bg-white border-2 border-blue-600 rounded shadow-sm flex items-center justify-center font-black text-xs text-blue-700";
+                    redScoreEl.className = "col-red-score min-w-[2.2rem] h-7 px-1.5 bg-white border-2 border-red-600 rounded shadow-sm flex items-center justify-center font-black text-xs text-red-700";
+                    statusBadgeEl.className = "col-score-status hidden";
+                    statusBadgeEl.innerText = "";
+                }
+            });
+        }
+
+        // -------------------------------------------------------------
+        // LOGIKA CETAK PDF (NATIVE PRINT)
+        // -------------------------------------------------------------
+        window.cetakPDF = function() {
+            if (filteredMatches.length === 0) {
+                alert("Tidak ada data jadwal untuk dicetak!");
+                return;
+            }
+
+            isPrinting = true;
+            forceRebuild();
+            renderTable();
+
+            setTimeout(() => {
+                window.print();
+            }, 400);
+        };
+
+        window.onafterprint = function() {
+            isPrinting = false;
+            forceRebuild();
+            renderTable();
+        };
+    </script>
+</body>
+</html>
